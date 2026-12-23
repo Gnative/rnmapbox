@@ -22,6 +22,8 @@ import {
   type OrnamentPositonProp,
 } from '../utils';
 import { getFilter } from '../utils/filterUtils';
+import { elevationProfileCoordinates } from '../utils/elevationProfile';
+import type { ElevationProfile } from '../types/ElevationProfile';
 import Logger from '../utils/Logger';
 import type { FilterExpression } from '../utils/MapboxStyles';
 import { type Position } from '../types/Position';
@@ -1023,6 +1025,36 @@ class MapView extends NativeBridgeComponent(
       [coordinate],
     );
     return res.data;
+  }
+
+  /**
+   * Generates an elevation profile from the currently loaded terrain data.
+   * Samples the supplied coordinates in order, without interpolation or smoothing.
+   * Terrain must be enabled and data loaded for every coordinate; otherwise the promise rejects.
+   * Uses the same elevations as queryTerrainElevation, including terrain exaggeration.
+   *
+   * Returns `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`,
+   * `maxElevation`, `totalAscent` and `totalDescent`, all in meters. Distance is
+   * horizontal great-circle distance from the first point. Ascent and descent
+   * are positive totals of elevation changes between consecutive samples.
+   * A single coordinate has zero distance, ascent and descent.
+   *
+   * @example
+   * const result = await this._map.generateElevationProfile([
+   *   [6.58968, 45.39701],
+   *   [6.59012, 45.39825],
+   * ]);
+   * const { profile, minElevation, maxElevation, totalAscent, totalDescent } = result;
+   *
+   * @param {Position[]} coordinates Ordered `[longitude, latitude]` coordinates. Requires at least one valid coordinate.
+   * @return {Promise<ElevationProfile>} An object with `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`, `maxElevation`, `totalAscent` and `totalDescent`. All values are in meters. Distance is horizontal great-circle distance from the first point; descent is a positive value. A single coordinate has zero distance, ascent and descent.
+   */
+  async generateElevationProfile(
+    coordinates: Position[],
+  ): Promise<ElevationProfile> {
+    return this._runNative<ElevationProfile>('generateElevationProfile', [
+      elevationProfileCoordinates(coordinates),
+    ]);
   }
 
   /**

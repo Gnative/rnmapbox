@@ -12,6 +12,8 @@ import type {
 } from '../../components/MapView';
 import type { FilterExpression } from '../../utils/MapboxStyles';
 import { type Position } from '../../types/Position';
+import type { ElevationProfile } from '../../types/ElevationProfile';
+import { generateElevationProfile } from '../../utils/elevationProfile';
 
 const defaultStyleURL = 'mapbox://styles/mapbox/streets-v11';
 
@@ -336,6 +338,18 @@ class MapView extends React.Component<
       throw new Error('@rnmapbox/maps: no terrain elevation at coordinate');
     }
     return elevation;
+  }
+
+  async generateElevationProfile(
+    coordinates: Position[],
+  ): Promise<ElevationProfile> {
+    return generateElevationProfile(coordinates, async (positions) => {
+      const map = this.requireMap();
+      return positions.map(
+        (coordinate) =>
+          map.queryTerrainElevation(coordinate as [number, number]) ?? null,
+      );
+    });
   }
 
   setSourceVisibility(

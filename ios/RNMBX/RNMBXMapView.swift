@@ -1952,6 +1952,21 @@ extension RNMBXMapView {
     }
   }
 
+  @objc public func generateElevationProfileWithCoordinates(
+    _ coordinates: [[NSNumber]],
+    resolver: @escaping RCTPromiseResolveBlock,
+    rejecter: @escaping RCTPromiseRejectBlock
+  ) {
+    do {
+      let profile = try RNMBXElevationProfile.generate(coordinates: coordinates) {
+        self.mapboxMap.elevation(at: $0)
+      }
+      resolver(profile)
+    } catch {
+      rejecter("generateElevationProfile", error.localizedDescription, error)
+    }
+  }
+
   @objc public func setSourceVisibilityWithVisible(
     _ visible: Bool,
     sourceId: String,

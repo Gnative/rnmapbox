@@ -1382,6 +1382,38 @@ open class RNMBXMapView(private val mContext: Context, var mManager: RNMBXMapVie
         }
     }
 
+    fun generateElevationProfile(coordinates: ReadableArray, response: CommandResponse) {
+        val points = ArrayList<Point>(coordinates.size())
+        for (index in 0 until coordinates.size()) {
+            val coordinate = coordinates.getArray(index)
+            if (coordinate == null || coordinate.size() < 2) {
+                response.error("generateElevationProfile: invalid coordinate at index $index")
+                return
+            }
+            points.add(Point.fromLngLat(coordinate.getDouble(0), coordinate.getDouble(1)))
+        }
+        val result = try {
+            ElevationProfile.generate(points) { mMap.getElevation(it) }
+        } catch (error: IllegalArgumentException) {
+            response.error(error.message ?: "generateElevationProfile failed")
+            return
+        }
+        response.success { payload ->
+            val profile = WritableNativeArray()
+            for (sample in result.profile) {
+                val pair = WritableNativeArray()
+                pair.pushDouble(sample[0])
+                pair.pushDouble(sample[1])
+                profile.pushArray(pair)
+            }
+            payload.putArray("profile", profile)
+            payload.putDouble("minElevation", result.minElevation)
+            payload.putDouble("maxElevation", result.maxElevation)
+            payload.putDouble("totalAscent", result.totalAscent)
+            payload.putDouble("totalDescent", result.totalDescent)
+        }
+    }
+
     fun clearData(response: CommandResponse) {
         mMap.clearData { expected ->
             if (expected.isError()) {

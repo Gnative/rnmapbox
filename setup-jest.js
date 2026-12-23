@@ -152,6 +152,7 @@ NativeModules.RNMBXLocationModule = nativeModule({
 NativeModules.RNMBXMapViewModule = {
   takeSnap: jest.fn(),
   queryTerrainElevation: jest.fn(),
+  generateElevationProfile: jest.fn(),
   setSourceVisibility: jest.fn(),
   setStyleLayerProperty: jest.fn(),
   getCenter: jest.fn(),

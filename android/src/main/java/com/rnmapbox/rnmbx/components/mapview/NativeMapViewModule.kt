@@ -65,6 +65,16 @@ class NativeMapViewModule(context: ReactApplicationContext, val viewTagResolver:
         }
     }
 
+    override fun generateElevationProfile(
+        viewRef: ViewRefTag?,
+        coordinates: ReadableArray,
+        promise: Promise
+    ) {
+        withMapViewOnUIThread(viewRef, promise) {
+            it.generateElevationProfile(coordinates, createCommandResponse(promise))
+        }
+    }
+
     override fun setSourceVisibility(
         viewRef: ViewRefTag?,
         visible: Boolean,

@@ -5083,6 +5083,39 @@
         "examples": []
       },
       {
+        "name": "generateElevationProfile",
+        "docblock": "Generates an elevation profile from the currently loaded terrain data.\nSamples the supplied coordinates in order, without interpolation or smoothing.\nTerrain must be enabled and data loaded for every coordinate; otherwise the promise rejects.\nUses the same elevations as queryTerrainElevation, including terrain exaggeration.\n\nReturns `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`,\n`maxElevation`, `totalAscent` and `totalDescent`, all in meters. Distance is\nhorizontal great-circle distance from the first point. Ascent and descent\nare positive totals of elevation changes between consecutive samples.\nA single coordinate has zero distance, ascent and descent.\n\n@example\nconst result = await this._map.generateElevationProfile([\n  [6.58968, 45.39701],\n  [6.59012, 45.39825],\n]);\nconst { profile, minElevation, maxElevation, totalAscent, totalDescent } = result;\n\n@param {Position[]} coordinates Ordered `[longitude, latitude]` coordinates. Requires at least one valid coordinate.\n@return {Promise<ElevationProfile>} An object with `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`, `maxElevation`, `totalAscent` and `totalDescent`. All values are in meters. Distance is horizontal great-circle distance from the first point; descent is a positive value. A single coordinate has zero distance, ascent and descent.",
+        "modifiers": [
+          "async"
+        ],
+        "params": [
+          {
+            "name": "coordinates",
+            "description": "Ordered `[longitude, latitude]` coordinates. Requires at least one valid coordinate.",
+            "type": {
+              "name": "Array"
+            },
+            "optional": false
+          }
+        ],
+        "returns": {
+          "description": "An object with `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`, `maxElevation`, `totalAscent` and `totalDescent`. All values are in meters. Distance is horizontal great-circle distance from the first point; descent is a positive value. A single coordinate has zero distance, ascent and descent.",
+          "type": {
+            "name": "Promise",
+            "elements": [
+              {
+                "name": "ElevationProfile"
+              }
+            ],
+            "raw": "Promise<ElevationProfile>"
+          }
+        },
+        "description": "Generates an elevation profile from the currently loaded terrain data.\nSamples the supplied coordinates in order, without interpolation or smoothing.\nTerrain must be enabled and data loaded for every coordinate; otherwise the promise rejects.\nUses the same elevations as queryTerrainElevation, including terrain exaggeration.\n\nReturns `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`,\n`maxElevation`, `totalAscent` and `totalDescent`, all in meters. Distance is\nhorizontal great-circle distance from the first point. Ascent and descent\nare positive totals of elevation changes between consecutive samples.\nA single coordinate has zero distance, ascent and descent.",
+        "examples": [
+          "\nconst result = await this._map.generateElevationProfile([\n  [6.58968, 45.39701],\n  [6.59012, 45.39825],\n]);\nconst { profile, minElevation, maxElevation, totalAscent, totalDescent } = result;\n\n"
+        ]
+      },
+      {
         "name": "setSourceVisibility",
         "docblock": "Sets the visibility of all the layers referencing the specified `sourceLayerId` and/or `sourceId`\n\n@example\nawait this._map.setSourceVisibility(false, 'composite', 'building')\n\n@param {boolean} visible - Visibility of the layers\n@param {string} sourceId - Target source identifier (e.g. 'composite')\n@param {string | null} sourceLayerId - Target source-layer identifier (e.g. 'building'). If `null`, the change affects all layers in the target source.",
         "modifiers": [],

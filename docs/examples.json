@@ -691,6 +691,21 @@
       },
       {
         "metadata": {
+          "title": "Generate Elevation Profile",
+          "tags": [
+            "MapView#generateElevationProfile",
+            "Terrain",
+            "RasterDemSource"
+          ],
+          "docs": "\nSamples an ordered route using loaded terrain data. Returns pairs of cumulative horizontal distance and elevation, with minimum and maximum elevation, total ascent and total descent. All values are in meters. Set terrain exaggeration to 1 for real-world elevations.\n",
+          "webSupported": true
+        },
+        "fullPath": "example/src/examples/V10/GenerateElevationProfile.tsx",
+        "relPath": "V10/GenerateElevationProfile.tsx",
+        "name": "GenerateElevationProfile"
+      },
+      {
+        "metadata": {
           "title": "Globe Projection",
           "tags": [
             "MapView#projection"

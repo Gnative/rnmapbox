@@ -94,6 +94,7 @@ export { requestAndroidLocationPermissions } from './requestAndroidLocationPermi
 export { getAnnotationsLayerID } from './utils/getAnnotationsLayerID';
 export { normalizeLanguageTag } from './utils/normalizeLanguageTag';
 export type { OnPressEvent } from './types/OnPressEvent';
+export type { ElevationProfile } from './types/ElevationProfile';
 export type {
   FillLayerStyleProps as FillLayerStyle,
   LineLayerStyleProps as LineLayerStyle,

@@ -823,7 +823,27 @@ Queries the currently loaded data for elevation at a geographical location.<br/>
 | `coordinate` | `Position` | `Yes` | The geographic coordinates `[longitude, latitude]` at which to query elevation. |
 
 
-[Query Terrain Elevation](../examples/V10/QueryTerrainElevation)### setSourceVisibility(visible, sourceId[, sourceLayerId])
+[Query Terrain Elevation](../examples/V10/QueryTerrainElevation)### generateElevationProfile(coordinates)
+
+Generates an elevation profile from the currently loaded terrain data.<br/>Samples the supplied coordinates in order, without interpolation or smoothing.<br/>Terrain must be enabled and data loaded for every coordinate; otherwise the promise rejects.<br/>Uses the same elevations as queryTerrainElevation, including terrain exaggeration.<br/><br/>Returns `profile` pairs of `[cumulativeDistance, elevation]`, `minElevation`,<br/>`maxElevation`, `totalAscent` and `totalDescent`, all in meters. Distance is<br/>horizontal great-circle distance from the first point. Ascent and descent<br/>are positive totals of elevation changes between consecutive samples.<br/>A single coordinate has zero distance, ascent and descent.
+
+#### arguments
+| Name | Type | Required | Description  |
+| ---- | :--: | :------: | :----------: |
+| `coordinates` | `Array` | `Yes` | Ordered `[longitude, latitude]` coordinates. Requires at least one valid coordinate. |
+
+
+
+```javascript
+const result = await this._map.generateElevationProfile([
+  [6.58968, 45.39701],
+  [6.59012, 45.39825],
+]);
+const { profile, minElevation, maxElevation, totalAscent, totalDescent } = result;
+```
+
+
+[Generate Elevation Profile](../examples/V10/GenerateElevationProfile)### setSourceVisibility(visible, sourceId[, sourceLayerId])
 
 Sets the visibility of all the layers referencing the specified `sourceLayerId` and/or `sourceId`
 

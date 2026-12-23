@@ -9,6 +9,10 @@ export interface Spec extends TurboModule {
     viewRef: Int32 | null,
     coordinates: ReadonlyArray<number>,
   ) => Promise<Object>;
+  generateElevationProfile: (
+    viewRef: Int32 | null,
+    coordinates: ReadonlyArray<ReadonlyArray<number>>,
+  ) => Promise<Object>;
   setSourceVisibility: (
     viewRef: Int32 | null,
     visible: boolean,

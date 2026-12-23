@@ -263,5 +263,6 @@ export {
 };
 
 export * from './MapboxModule';
+export type { ElevationProfile } from '../types/ElevationProfile';
 
 export default Mapbox;

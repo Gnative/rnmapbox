@@ -17,6 +17,63 @@ const flushRejections = async () => {
 };
 
 describe('MapView', () => {
+  describe('generateElevationProfile', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('returns the profile computed in a single native call', async () => {
+      const ref = React.createRef();
+      render(<MapView ref={ref} />);
+      const profile = {
+        profile: [
+          [0, 100],
+          [111195.08, 150],
+          [222390.16, 120],
+        ],
+        minElevation: 100,
+        maxElevation: 150,
+        totalAscent: 50,
+        totalDescent: 30,
+      };
+      const nativeQuery = jest
+        .spyOn(ref.current, '_runNative')
+        .mockResolvedValue(profile);
+      const coordinates = [
+        [0, 0],
+        [1, 0],
+        [2, 0],
+      ];
+
+      const result = await ref.current.generateElevationProfile(coordinates);
+
+      expect(nativeQuery).toHaveBeenCalledTimes(1);
+      expect(nativeQuery).toHaveBeenCalledWith('generateElevationProfile', [
+        coordinates,
+      ]);
+      expect(result).toBe(profile);
+    });
+
+    test('rejects when terrain data is missing', async () => {
+      const ref = React.createRef();
+      render(<MapView ref={ref} />);
+      jest
+        .spyOn(ref.current, '_runNative')
+        .mockRejectedValue(new Error('no terrain elevation at index 0'));
+      await expect(
+        ref.current.generateElevationProfile([[0, 0]]),
+      ).rejects.toThrow('no terrain elevation at index 0');
+    });
+
+    test('validates coordinates before calling native', async () => {
+      const ref = React.createRef();
+      render(<MapView ref={ref} />);
+      const nativeQuery = jest.spyOn(ref.current, '_runNative');
+      await expect(
+        ref.current.generateElevationProfile([[0, 91]]),
+      ).rejects.toThrow('invalid coordinate');
+      expect(nativeQuery).not.toHaveBeenCalled();
+    });
+  });
+
   test('renders with testID', () => {
     const expectedTestId = 'im used for identification in tests';
 

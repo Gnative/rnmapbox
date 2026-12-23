@@ -38,6 +38,45 @@ describe('web MapView', () => {
     MockMap.mockClear();
   });
 
+  test('generates an elevation profile from the map terrain samples', async () => {
+    const renderer = renderMapView({});
+    const map = MockMap.mock.results[0]!.value;
+    map.queryTerrainElevation = jest
+      .fn()
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(20)
+      .mockReturnValueOnce(-10);
+    const view = renderer.root.findByType(MapView).instance as MapView;
+    const result = await view.generateElevationProfile([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+
+    expect(map.queryTerrainElevation.mock.calls).toEqual([
+      [[0, 0]],
+      [[1, 0]],
+      [[2, 0]],
+    ]);
+    expect(result).toMatchObject({
+      minElevation: -10,
+      maxElevation: 20,
+      totalAscent: 20,
+      totalDescent: 30,
+    });
+    expect(result.profile[2]![0]).toBeCloseTo(222390.16, 2);
+  });
+
+  test('rejects a profile with unavailable terrain samples', async () => {
+    const renderer = renderMapView({});
+    const map = MockMap.mock.results[0]!.value;
+    map.queryTerrainElevation = jest.fn().mockReturnValue(null);
+    const view = renderer.root.findByType(MapView).instance as MapView;
+    await expect(view.generateElevationProfile([[0, 0]])).rejects.toThrow(
+      'no terrain elevation at index 0',
+    );
+  });
+
   test('creates the map with the projection prop', () => {
     renderMapView({ projection: 'globe' });
 
