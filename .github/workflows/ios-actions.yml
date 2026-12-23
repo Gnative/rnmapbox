@@ -38,6 +38,9 @@ on:
       PERCY_TOKEN:
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   report_skipped_build:
     name: iOS Example Build ${{ inputs.NEW_ARCH && 'Fabric' || 'Paper' }} ${{ inputs.MAP_IMPL }}
@@ -50,12 +53,14 @@ jobs:
     name: iOS Example Build ${{ inputs.NEW_ARCH && 'Fabric' || 'Paper' }} ${{ inputs.MAP_IMPL }}
     if: ${{ !inputs.SKIP }}
     # arm64 only: Metal in the iOS Simulator is unreliable on -intel runners (actions/runner-images#14836)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: ${{ inputs.E2E_MODE == 'doc-screenshots' && 120 || 55 }}
     environment: ${{ inputs.env_name }}
     env:
       # Release for the doc screenshots, so they have no "Connect to Metro" banner or LogBox toasts
       DETOX_CONFIGURATION: ${{ inputs.E2E_MODE == 'doc-screenshots' && 'ios.release.ci' || 'ios.debug.ci' }}
+      # Read by example/metro.config.js when the build bundles the JS, so docScreenshots.e2e.js can wait for idle maps
+      RNMBX_E2E_MAPS_IDLE: ${{ inputs.E2E_MODE == 'doc-screenshots' && '1' || '' }}
 
     defaults:
       run:
@@ -63,7 +68,21 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      # A new simulator renders posters and widgets for over 10 minutes after its first boot, starving
+      # the app under test, so boot the one Detox uses now and let that overlap with the build
+      - name: Boot simulator
+        run: |
+          UDID=$("$GITHUB_WORKSPACE/scripts/ci/pick-ios-simulator.sh")
+          echo "DETOX_DEVICE_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+        # The doc site screenshots change size and rendering with the device and iOS version
+        env:
+          IOS_SIMULATOR_DEVICE: ${{ inputs.E2E_MODE == 'doc-screenshots' && 'iPhone 17' || '' }}
+          IOS_SIMULATOR_RUNTIME: ${{ inputs.E2E_MODE == 'doc-screenshots' && '26.5' || '' }}
 
       # Fork PRs get no secrets; fall back to the public rotated CI token (see rnmapbox/ci-config)
       - name: Access Token
@@ -82,7 +101,7 @@ jobs:
           node-version: ${{ inputs.NVMRC }}
 
       - name: Cache node_modules
-        uses: actions/cache@v4
+        uses: actions/cache@v4.3.0
         id: yarn-cache
         with:
           path: |
@@ -99,12 +118,14 @@ jobs:
       - run: yarn postinstall
         working-directory: example
 
-      - name: Cache Pods
-        uses: actions/cache@v4
-        id: pods-cache
+      # pod install downloads these from repo1.maven.org, which can stall for minutes
+      - name: Cache React Native prebuilt tarballs
+        uses: actions/cache@v4.3.0
         with:
-          path: ios/Pods
-          key: pods-${{ hashFiles('**/Podfile.lock') }}-${{ inputs.MAP_IMPL }}-${{ inputs.NEW_ARCH }}}
+          path: |
+            example/ios/Pods/ReactNativeCore-artifacts
+            example/ios/Pods/ReactNativeDependencies-artifacts
+          key: rn-prebuilt-${{ hashFiles('example/node_modules/react-native/package.json') }}
 
       - name: Check CocoaPods version
         id: cocoapods-version
@@ -118,7 +139,6 @@ jobs:
         run: sudo gem install cocoapods -v 1.15.2
 
       - name: Install Pod Dependencies
-        if: steps.pods-cache.outputs.cache-hit != 'true'
         run: cd ios && pod --version && pod update MapboxMaps hermes-engine Turf && pod install
         env:
           CI_MAP_IMPL: ${{ inputs.MAP_IMPL }}
@@ -142,18 +162,16 @@ jobs:
           xcodebuild -version
           set -o pipefail && NSUnbufferedIO=YES  yarn detox build --configuration "$DETOX_CONFIGURATION" 2>&1
 
-      - name: Boot simulator
+      - name: Wait for the simulator
         run: |
-          UDID=$("$GITHUB_WORKSPACE/scripts/ci/pick-ios-simulator.sh")
-          echo "DETOX_DEVICE_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          time xcrun simctl bootstatus "$UDID"
+          time xcrun simctl bootstatus "$DETOX_DEVICE_UDID"
+          echo "load: $(sysctl -n vm.loadavg), free: $(vm_stat | awk '/Pages free/ {print int($3 * 16384 / 1048576)}') MB"
 
       - name: Test with detox
         if: inputs.E2E_MODE == 'test'
         run: |
           npx detox --version
-          yarn detox test --configuration ios.debug.ci --take-screenshots failing --record-logs failing e2e/firstTest.e2e.js
+          yarn detox test --configuration ios.debug.ci --take-screenshots failing --record-logs failing --capture-view-hierarchy enabled e2e/firstTest.e2e.js
 
       # Informational only, the snapshots are compared by the percy job
       - name: Capture visual snapshots
@@ -162,7 +180,7 @@ jobs:
         run: yarn detox test --configuration ios.debug.ci e2e/visual.e2e.js
 
       - name: Store visual snapshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         if: ${{ !cancelled() && inputs.E2E_MODE == 'test' }}
         with:
           name: visual-snapshots
@@ -179,7 +197,7 @@ jobs:
           PERCY_DOC_SCREENSHOTS_DIR: ${{ runner.temp }}/percy-doc-screenshots
 
       - name: Store doc screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         if: ${{ always() && inputs.E2E_MODE == 'doc-screenshots' }}
         with:
           name: doc-screenshots
@@ -187,19 +205,36 @@ jobs:
           if-no-files-found: ignore
 
       - name: Store Percy doc screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         if: ${{ always() && inputs.E2E_MODE == 'doc-screenshots' }}
         with:
           name: percy-doc-screenshots
           path: ${{ runner.temp }}/percy-doc-screenshots
           if-no-files-found: ignore
 
+      # e2e/environment.js has already captured the runner state at the moment a test failed
+      - name: Collect simulator diagnostics on failure
+        if: failure()
+        continue-on-error: true
+        run: |
+          mkdir -p artifacts/diagnostics/crash-reports
+          cp ~/Library/Logs/DiagnosticReports/RNMapboxExample* artifacts/diagnostics/crash-reports/ 2>/dev/null || true
+          uptime > artifacts/diagnostics/uptime.txt
+          /usr/bin/log show --last 15m --style compact --predicate 'process == "CoreSimulatorService" OR process == "simctl"' \
+            > artifacts/diagnostics/host-coresimulator.log 2>&1 || true
+          if [ -n "$DETOX_DEVICE_UDID" ]; then
+            xcrun simctl spawn "$DETOX_DEVICE_UDID" log show --last 15m --style compact \
+              --predicate 'process == "RNMapboxExample" OR process == "SpringBoard"' \
+              > artifacts/diagnostics/simulator.log 2>&1 || true
+          fi
+
       - name: Store Detox artifacts on test failure
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
-          name: detox-artifacts
+          name: detox-artifacts-attempt-${{ github.run_attempt }}
           path: example/artifacts
+          retention-days: 14
 
   percy:
     name: Percy visual snapshots
@@ -225,14 +260,14 @@ jobs:
             echo "PERCY_TOKEN is not set, skipping the Percy upload"
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
         if: steps.token.outputs.present == 'true'
         continue-on-error: true
         with:
           name: visual-snapshots
           path: visual
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4.4.0
         if: steps.token.outputs.present == 'true'
         with:
           node-version: ${{ inputs.NVMRC }}

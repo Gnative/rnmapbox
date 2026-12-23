@@ -181,11 +181,6 @@ class LocationManager private constructor(private val context: Context) : Locati
         }
     }
 
-    fun destroy() {
-        dispose();
-        nStarts = -1000;
-    }
-
     ////
 
     private fun buildEngineRequest() {

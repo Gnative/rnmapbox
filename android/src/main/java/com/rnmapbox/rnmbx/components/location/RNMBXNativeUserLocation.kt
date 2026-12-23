@@ -33,6 +33,7 @@ import com.rnmapbox.rnmbx.components.mapview.OnMapReadyCallback
 import com.rnmapbox.rnmbx.components.mapview.RNMBXMapView
 import com.rnmapbox.rnmbx.utils.BitmapUtils
 import com.rnmapbox.rnmbx.utils.Logger
+import com.rnmapbox.rnmbx.utils.ModelUtils
 import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotArray
 import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotBoolean
 import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotString
@@ -138,6 +139,7 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
     }
 
     private fun _apply(mapView: MapView) {
+        mMapView?.locationComponentManager?.showNativeUserLocation(mEnabled, visible)
         val location2 = mapView.location2;
 
         val locationPuck3D = model?.let { makeLocationPuck3D(it) }
@@ -210,6 +212,9 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
                 }
             }
         }
+        if (!visible) {
+            location2.pulsingEnabled = false
+        }
     }
 
     private fun makeLocationPuck3D(model: ReadableMap): LocationPuck3D? {
@@ -220,7 +225,7 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
         val opacityExpression = opacity?.takeIf { it.type == ReadableType.Array }?.asArray()
 
         return LocationPuck3D(
-            modelUri = uri,
+            modelUri = ModelUtils.resolveUri(mContext, uri),
             modelScale = scale?.toFloatListOrNull() ?: listOf(1f, 1f, 1f),
             modelScaleExpression = scale?.toExpressionJsonOrNull(),
             modelRotation = rotation?.toFloatListOrNull() ?: listOf(0f, 0f, 0f),
@@ -235,7 +240,6 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
         mEnabled = true
         mapView.getMapboxMap()
         mapView.getMapAsync(this)
-        mMapView?.locationComponentManager?.showNativeUserLocation(true)
         mMBXMapView = mapView
         _fetchImages(mapView)
         _apply()
@@ -243,7 +247,7 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
 
     override fun removeFromMap(mapView: RNMBXMapView, reason: RemovalReason): Boolean {
         mEnabled = false
-        mMapView?.locationComponentManager?.showNativeUserLocation(false)
+        mMapView?.locationComponentManager?.showNativeUserLocation(false, visible)
         mMap?.getStyle(this)
         mMBXMapView = null
         return super.removeFromMap(mapView, reason)
@@ -264,7 +268,7 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
         }
 
         mMapView?.locationComponentManager?.update()
-        mMapView?.locationComponentManager?.showNativeUserLocation(mEnabled)
+        mMapView?.locationComponentManager?.showNativeUserLocation(mEnabled, visible)
     }
 
     // region fetch images and subscribe on updates
@@ -287,7 +291,7 @@ class RNMBXNativeUserLocation(context: Context) : AbstractMapFeature(context), O
     }
 
     private fun _fetchImages(map: RNMBXMapView) {
-        map.mapView?.getMapboxMap()?.getStyle()?.let { style ->
+        map.getMapboxMap().getStyle()?.let { style ->
             imageNames.forEach { (part,name) ->
                 if (name != null) {
                     if (style.hasStyleImage(name)) {

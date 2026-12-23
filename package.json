@@ -1,6 +1,6 @@
 {
   "name": "@gnative/rnmapbox",
-  "version": "10.3.11",
+  "version": "10.3.19",
   "description": "Community-supported, open-source React Native library for building maps using Mapbox native maps SDK for iOS and Android",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.native.d.ts",
@@ -21,7 +21,6 @@
     "./app.plugin.js": "./app.plugin.js",
     "./setup-jest": "./setup-jest.js"
   },
-
   "files": [
     "src",
     "lib",
@@ -77,10 +76,10 @@
   "bugs": {
     "url": "https://github.com/rnmapbox/maps/issues"
   },
-  "homepage": "https://github.com/rnmapbox/maps#readme",
+  "homepage": "https://rnmapbox.github.io/",
   "mapbox": {
-    "ios": "~> 11.23.1",
-    "android": "11.23.1"
+    "ios": "~> 11.33.0",
+    "android": "11.33.0"
   },
   "devDependencies": {
     "@babel/eslint-parser": "^7.28.4",
@@ -157,7 +156,8 @@
   ],
   "resolutions": {
     "@typescript-eslint/eslint-plugin": "^7.18.0",
-    "@typescript-eslint/parser": "^7.18.0"
+    "@typescript-eslint/parser": "^7.18.0",
+    "detox@^20.51.4": "patch:detox@npm%3A20.51.4#./.yarn/patches/detox-npm-20.51.4-f0776917eb.patch"
   },
   "packageManager": "yarn@3.6.1",
   "react-native-builder-bob": {

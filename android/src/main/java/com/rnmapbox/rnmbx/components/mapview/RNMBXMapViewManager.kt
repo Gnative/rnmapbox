@@ -13,6 +13,9 @@ import com.rnmapbox.rnmbx.events.constants.EventKeys
 import com.facebook.react.uimanager.ViewManagerDelegate
 import com.facebook.react.viewmanagers.RNMBXMapViewManagerDelegate
 import com.facebook.react.viewmanagers.RNMBXMapViewManagerInterface
+import com.mapbox.maps.ScreenCoordinate
+import com.mapbox.maps.MapboxExperimental
+import com.mapbox.maps.SymbolScaleBehavior
 import com.mapbox.maps.extension.style.layers.properties.generated.ProjectionName
 import com.mapbox.maps.plugin.gestures.gestures
 import com.rnmapbox.rnmbx.events.constants.eventMapOf
@@ -20,6 +23,10 @@ import com.rnmapbox.rnmbx.utils.Logger
 import com.rnmapbox.rnmbx.utils.ViewTagResolver
 import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotBoolean
 import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotDouble
+import com.rnmapbox.rnmbx.utils.extensions.getAndLogIfNotMap
+import com.rnmapbox.rnmbx.utils.extensions.asBooleanOrNull
+import com.rnmapbox.rnmbx.utils.extensions.asMapOrNull
+import com.rnmapbox.rnmbx.utils.extensions.asStringOrNull
 import java.lang.Exception
 import java.util.HashMap
 
@@ -125,7 +132,7 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
     // region React Props
     @ReactProp(name = "projection")
     override fun setProjection(mapView: RNMBXMapView, projection: Dynamic) {
-        mapView.setReactProjection( if (projection.asString() == "globe") ProjectionName.GLOBE else ProjectionName.MERCATOR )
+        mapView.setReactProjection( if (projection.asStringOrNull() == "globe") ProjectionName.GLOBE else ProjectionName.MERCATOR )
     }
 
     @ReactProp(name = "localizeLabels")
@@ -168,12 +175,24 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
     override fun setGestureSettings(mapView: RNMBXMapView, settings: Dynamic) {
         mapView.withMap {
            it.gesturesPlugin {
-               val map = settings.asMap()
+               val map = if (settings.type == ReadableType.Map) settings.asMap() else null
                if (map == null) {
-                   Logger.e(LOG_TAG, "gestureSettings map is null")
+                   mapView.pinchPanEnabledSetByApp = false
+                   this.updateSettings { this.focalPoint = null }
                    return@gesturesPlugin Unit
                }
+               mapView.pinchPanEnabledSetByApp = map.hasKey("pinchPanEnabled") && !map.isNull("pinchPanEnabled")
                this.updateSettings {
+                   val focalPoint = map.takeIf { it.hasKey("focalPoint") && !it.isNull("focalPoint") }
+                       ?.getAndLogIfNotMap("focalPoint", LOG_TAG)
+                   val x = focalPoint?.getAndLogIfNotDouble("x", LOG_TAG)
+                   val y = focalPoint?.getAndLogIfNotDouble("y", LOG_TAG)
+                   this.focalPoint = if (x != null && y != null) {
+                       val density = mapView.resources.displayMetrics.density
+                       ScreenCoordinate(x * density, y * density)
+                   } else {
+                       null
+                   }
                    map.getAndLogIfNotBoolean("doubleTapToZoomInEnabled", LOG_TAG)?.let {
                        this.doubleTapToZoomInEnabled = it
                    }
@@ -230,15 +249,18 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
 
     @ReactProp(name = "preferredFramesPerSecond")
     override fun setPreferredFramesPerSecond(mapView: RNMBXMapView, preferredFramesPerSecond: Dynamic) {
+        // The Maps SDK has no way to restore the uncapped default, so keep the current cap.
+        if (preferredFramesPerSecond.isNull) return
         mapView.setReactPreferredFramesPerSecond(preferredFramesPerSecond.asInt())
     }
 
     @ReactProp(name = "zoomEnabled")
     override fun setZoomEnabled(map: RNMBXMapView, zoomEnabled: Dynamic) {
+        val enabled = zoomEnabled.asBooleanOrNull() ?: true
         map.withMapView {
-            it.gestures.pinchToZoomEnabled = zoomEnabled.asBoolean()
-            it.gestures.doubleTouchToZoomOutEnabled = zoomEnabled.asBoolean()
-            it.gestures.doubleTapToZoomInEnabled = zoomEnabled.asBoolean()
+            it.gestures.pinchToZoomEnabled = enabled
+            it.gestures.doubleTouchToZoomOutEnabled = enabled
+            it.gestures.doubleTapToZoomInEnabled = enabled
         }
     }
 
@@ -256,10 +278,41 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
         }
     }
 
+    @OptIn(MapboxExperimental::class)
+    @ReactProp(name = "symbolScaleBehavior")
+    override fun setSymbolScaleBehavior(map: RNMBXMapView, value: Dynamic) {
+        map.setReactSymbolScaleBehavior(
+            when (value.type) {
+                ReadableType.String -> if (value.asString() == "system") SymbolScaleBehavior.system else null
+                ReadableType.Map -> value.asMap()?.takeIf { it.hasKey("fixed") }?.let {
+                    SymbolScaleBehavior.fixed(it.getDouble("fixed").toFloat())
+                }
+                else -> null
+            }
+        )
+    }
+
+    @ReactProp(name = "styleGlyphURL")
+    override fun setStyleGlyphURL(map: RNMBXMapView, value: Dynamic) {
+        map.setReactStyleGlyphURL(if (value.type == ReadableType.String) value.asString() else null)
+    }
+
+    @ReactProp(name = "debugOptions")
+    override fun setDebugOptions(map: RNMBXMapView, value: Dynamic) {
+        val names = if (value.type == ReadableType.Array) value.asArray()?.toArrayList()?.map { "$it" } else null
+        map.setReactDebugOptions(names ?: emptyList())
+    }
+
     @ReactProp(name = "maxPitch")
     override fun setMaxPitch(map: RNMBXMapView, maxPitch: Dynamic) {
         // Allow clearing the limit by passing null from JS
         map.setReactMaxPitch(if (maxPitch.type == ReadableType.Null) null else maxPitch.asDouble())
+    }
+
+    @ReactProp(name = "minPitch")
+    override fun setMinPitch(map: RNMBXMapView, minPitch: Dynamic) {
+        // Allow clearing the limit by passing null from JS
+        map.setReactMinPitch(if (minPitch.type == ReadableType.Null) null else minPitch.asDouble())
     }
 
     @ReactProp(name = "rotateEnabled")
@@ -276,11 +329,7 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
 
     @ReactProp(name = "attributionPosition")
     override fun setAttributionPosition(mapView: RNMBXMapView, attributionPosition: Dynamic) {
-        val mapValue = attributionPosition.asMap()
-        if (mapValue == null) {
-            Logger.e(LOG_TAG, "attributionPosition map is null")
-            return
-        }
+        val mapValue = attributionPosition.asMapOrNull() ?: return
         mapView.setReactAttributionPosition(mapValue)
     }
 
@@ -306,11 +355,7 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
 
     @ReactProp(name = "logoPosition")
     override fun setLogoPosition(mapView: RNMBXMapView, logoPosition: Dynamic) {
-        val mapValue = logoPosition.asMap()
-        if (mapValue == null) {
-            Logger.e(LOG_TAG, "logoPosition map is null")
-            return
-        }
+        val mapValue = logoPosition.asMapOrNull() ?: return
         mapView.setReactLogoPosition(mapValue)
     }
 
@@ -331,17 +376,13 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
 
     @ReactProp(name = "scaleBarPosition")
     override fun setScaleBarPosition(mapView: RNMBXMapView, scaleBarPosition: Dynamic) {
-        val mapValue = scaleBarPosition.asMap()
-        if (mapValue == null) {
-            Logger.e(LOG_TAG, "scaleBarPosition map is null")
-            return
-        }
+        val mapValue = scaleBarPosition.asMapOrNull() ?: return
         mapView.setReactScaleBarPosition(mapValue)
     }
 
     @ReactProp(name = "scaleBarUnits")
     override fun setScaleBarUnits(mapView: RNMBXMapView, scaleBarUnits: Dynamic) {
-        mapView.setReactScaleBarUnits(scaleBarUnits.asString())
+        mapView.setReactScaleBarUnits(scaleBarUnits.asStringOrNull())
     }
 
     @ReactProp(name = "compassEnabled")
@@ -356,26 +397,18 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
 
     @ReactProp(name = "compassViewMargins")
     override fun setCompassViewMargins(mapView: RNMBXMapView, compassViewMargins: Dynamic) {
-        val mapValue = compassViewMargins.asMap()
-        if (mapValue == null) {
-            Logger.e(LOG_TAG, "compassViewMargins map is null")
-            return
-        }
+        val mapValue = compassViewMargins.asMapOrNull() ?: return
         mapView.setReactCompassViewMargins(mapValue)
     }
 
     @ReactProp(name = "compassViewPosition")
     override fun setCompassViewPosition(mapView: RNMBXMapView, compassViewPosition: Dynamic) {
-        mapView.setReactCompassViewPosition(compassViewPosition.asInt())
+        mapView.setReactCompassViewPosition(if (compassViewPosition.isNull) -1 else compassViewPosition.asInt())
     }
 
     @ReactProp(name = "compassPosition")
     override fun setCompassPosition(mapView: RNMBXMapView, compassMargins: Dynamic) {
-        val mapValue = compassMargins.asMap()
-        if (mapValue == null) {
-            Logger.e(LOG_TAG, "compassPosition map is null")
-            return
-        }
+        val mapValue = compassMargins.asMapOrNull() ?: return
         mapView.setReactCompassPosition(mapValue)
     }
 
@@ -411,7 +444,7 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
     }
 
     override fun setCompassImage(view: RNMBXMapView, value: Dynamic?) {
-        // TODO: No-op on Android?
+        view.setReactCompassImage(if (value == null || value.isNull) null else value.asString())
     }
 
     //endregion
@@ -421,6 +454,7 @@ open class RNMBXMapViewManager(context: ReactApplicationContext, val viewTagReso
             EventKeys.MAP_CLICK to "onPress",
             EventKeys.MAP_LONG_CLICK to "onLongPress",
             EventKeys.MAP_ONCHANGE to "onMapChange",
+            EventKeys.MAP_CAMERA_CHANGED to "onCameraChanged",
             EventKeys.MAP_ON_LOCATION_CHANGE to "onLocationChange",
             EventKeys.MAP_USER_TRACKING_MODE_CHANGE to "onUserTrackingModeChange",
             EventKeys.MAP_ANDROID_CALLBACK to "onAndroidCallback"

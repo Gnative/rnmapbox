@@ -50,10 +50,10 @@ Read on if you want to edit your Mapbox version or flavor.
 
 ## Using a custom version of the Mapbox SDK
 
-You can override the version to use. *Warning:* if you set a version, then later update the `@rnmapbox/maps` library it's possible that you'll end up using an older Mapbox version than supported. Make sure you revise this value with `@rnmapbox/maps` updates.
+You can override the version to use. *Warning:* if you set a version, then later update the `@rnmapbox/maps` library it's possible that you'll end up using an older Mapbox version than supported. Make sure you revise this value with `@rnmapbox/maps` updates. @rnmapbox/maps 10.3.12 and later need Mapbox Maps SDK 11.33.0 or newer.
 
 ```ruby
-$RNMapboxMapsVersion = '= 11.16.2'
+$RNMapboxMapsVersion = '= 11.33.0'
 ```
 
 If using expo managed workflow, set the "RNMapboxMapsVersion" variable. See the [expo guide](/plugin/install.md)
@@ -66,12 +66,12 @@ By default the Mapbox SDK comes from CocoaPods. To get it through Swift Package 
 $RNMapboxMapsSwiftPackageManager = true
 ```
 
-The package requirement is derived from `$RNMapboxMapsVersion` (or the default version): `~> 11.23.1` becomes "up to next minor" from `11.23.1`, `= 11.23.1` an exact version. Your Podfile must call `react_native_post_install`, which adds the package. To override parts of the setup, pass a hash instead:
+The package requirement is derived from `$RNMapboxMapsVersion` (or the default version): `~> 11.33.0` becomes "up to next minor" from `11.33.0`, `= 11.33.0` an exact version. Your Podfile must call `react_native_post_install`, which adds the package. To override parts of the setup, pass a hash instead:
 
 ```ruby
 $RNMapboxMapsSwiftPackageManager = {
   url: 'https://github.com/mapbox/mapbox-maps-ios.git',
-  requirement: { kind: 'exactVersion', version: '11.23.1' },
+  requirement: { kind: 'exactVersion', version: '11.33.0' },
   product_name: 'MapboxMaps',
 }
 ```

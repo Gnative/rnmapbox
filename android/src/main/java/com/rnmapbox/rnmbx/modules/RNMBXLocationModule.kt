@@ -57,7 +57,6 @@ class RNMBXLocationModule(reactContext: ReactApplicationContext) :
         override fun onHostDestroy() {
             hostResumed = false
             updateHeadingSubscription()
-            locationManager?.destroy()
         }
     }
 

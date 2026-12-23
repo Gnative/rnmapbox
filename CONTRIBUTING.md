@@ -101,9 +101,11 @@ The full documentation generation process looks like this:
   We use detox tests to capture screenshots of examples
   ```
   cd example
-  yarn detox build --configuration ios.debug
+  RNMBX_E2E_MAPS_IDLE=1 yarn detox build --configuration ios.debug
   yarn detox test --configuration ios.debug ./e2e/docScreenshots.e2e.js
   ```
+
+  `RNMBX_E2E_MAPS_IDLE=1` bundles the examples with a `MapView` that reports when the maps are idle, so the screenshots wait for them instead of a fixed delay.
 
   This step is run manually for now, locally or with the `iOS e2e (manual)` workflow in `doc-screenshots` mode (artifact `doc-screenshots`)
 
@@ -120,6 +122,8 @@ The full documentation generation process looks like this:
   ```
   bun scripts/example-docs.ts
   ```
+
+  The doc page shows the example source up to `/* end-example-doc */`, so metadata and test-only code go after it. Lines ending with `// exclude-from-example-doc`, and lines between `/* exclude-from-example-doc:start */` and `/* exclude-from-example-doc:end */`, are left out too.
 
   Runs when `main` is changed by `update-docs` gh action workflow
 

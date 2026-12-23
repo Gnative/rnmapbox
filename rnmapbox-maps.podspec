@@ -9,7 +9,7 @@
 #           url: "https://github.com/mapbox/mapbox-maps-ios.git",
 #           requirement: {
 #             kind: 'exactVersion',
-#             version: '11.23.1',
+#             version: '11.33.0',
 #           },
 #           product_name: "MapboxMaps",
 #           link: false, # only compile against the product, another pod links it (e.g. through the Navigation SDK)
@@ -366,8 +366,6 @@ Pod::Spec.new do |s|
           'HEADER_SEARCH_PATHS' => '"$(PODS_TARGET_SRCROOT)/cpp"',
         }
         install_modules_dependencies(sp)
-        dependencies_only_requiring_modular_headers = ["React-Fabric", "React-graphics", "React-utils", "React-debug", "glog"]
-        sp.dependencies = sp.dependencies.select { |d| !dependencies_only_requiring_modular_headers.include?(d.name) }.map {|d| [d.name, []]}.to_h
         if $RNMapobxMaps._rn_72_or_earlier()
           $RNMapboxMaps._add_compiler_flags(sp, "-DRNMBX_RN_72=1")
         end

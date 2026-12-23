@@ -99,6 +99,7 @@ describe('Public Interface', () => {
       'setAccessToken',
       'getAccessToken',
       'getMapboxSDKVersion',
+      'setWorkerUrl',
       'setTelemetryEnabled',
       'setConnected',
       'setLanguage',
